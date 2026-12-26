@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pesan Sari Tirta</title>
+
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* satu kolom: nama warung, daftar menu, ringkasan pesanan */
+:root{--bg:#f6faf5;--card:#fff;--fg:#17301f;--muted:#566b5d;--line:#cfdfd1;--accent:#b3261e;--on:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101a13;--card:#17241b;--fg:#e8f2ea;--muted:#9db3a3;--line:#2d4234;--accent:#ff8a75;--on:#2b0b06;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101a13;--card:#17241b;--fg:#e8f2ea;--muted:#9db3a3;--line:#2d4234;--accent:#ff8a75;--on:#2b0b06;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:2rem;line-height:1.1;margin:0;color:var(--accent)}
+h2{font-size:1.1rem;margin:28px 0 8px}
+p{margin:6px 0;color:var(--muted)}
+ul{list-style:none;padding:0;margin:0}
+li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+li div:first-child{flex:1;min-width:0}
+.q{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;min-width:40px;height:40px}
+input{font:inherit;width:100%;box-sizing:border-box;padding:10px;margin-top:8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}
+.total{display:flex;justify-content:space-between;font-weight:700;font-size:1.25rem;margin:16px 0}
+#kirim{display:block;text-align:center;text-decoration:none;background:var(--accent);color:var(--on);padding:14px;border-radius:10px;font-weight:700}
+#kirim[aria-disabled="true"]{opacity:.45}
+pre{white-space:pre-wrap;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:.85rem}
+</style>
+<main>
+<h1>Sari Tirta</h1>
+<p>Buka 07.00–22.00 WIB. Pilih produk, lalu pesan lewat WhatsApp.</p>
+<h2>Produk</h2>
+<ul id="menu"></ul>
+<h2>Data pemesan</h2>
+<input id="nama" placeholder="Nama" aria-label="Nama">
+<input id="catatan" placeholder="Catatan, misalnya: alamat antar" aria-label="Catatan">
+<div class="total"><span>Total</span><span id="total">Rp0</span></div>
+<a id="kirim" target="_blank" rel="noopener">Pesan via WhatsApp</a>
+<h2>Isi pesan</h2>
+<pre id="pesan"></pre>
+<button id="salin" style="padding:0 16px">Salin pesan</button>
+</main>
+<script>
+const NOMOR="6281325455220";
+const LINK_CSV="https://docs.google.com/spreadsheets/d/e/2PACX-1vQqKi-q6RM0tGGGHqrRdRhppMlz4OaRGuuYF99D7l2tbC0eFPm4HJ3rURsTvbqcdHuJICHucoqbAu9y/pub?gid=0&single=true&output=csv";
+let MENU=[["Hexagonal Mineral",5000],["Pet Galon",35000]];
+let qty=MENU.map(()=>0);
+const $=id=>document.getElementById(id),rp=n=>"Rp"+n.toLocaleString("id-ID");
+const aman=t=>t.replace(/[&<>"]/g,c=>"&#"+c.charCodeAt(0)+";");
+function tampilMenu(){
+$("menu").textContent="";
+qty=MENU.map(()=>0);
+MENU.forEach(([n,h],i)=>{
+  const li=document.createElement("li");
+  li.innerHTML=`<div><b>${aman(n)}</b><br>${rp(h)}</div><div class="q"><button aria-label="Kurangi ${aman(n)}">−</button><span id="q${i}">0</span><button aria-label="Tambah ${aman(n)}">+</button></div>`;
+  const [m,p]=li.querySelectorAll("button");
+  m.onclick=()=>{qty[i]=Math.max(0,qty[i]-1);update()};
+  p.onclick=()=>{qty[i]++;update()};
+  $("menu").append(li);
+});
+}
+function update(){
+  let total=0;const baris=[];
+  MENU.forEach(([n,h],i)=>{$("q"+i).textContent=qty[i];if(qty[i]){total+=h*qty[i];baris.push(`- ${n} x${qty[i]} = ${rp(h*qty[i])}`)}});
+  $("total").textContent=rp(total);
+  const teks=baris.length?`Halo Sari Tirta, saya mau pesan:\n${baris.join("\n")}\nTotal: ${rp(total)}\nNama: ${$("nama").value||"-"}\nCatatan: ${$("catatan").value||"-"}`:"";
+  $("pesan").textContent=teks||"Pilih produk dulu dengan tombol +.";
+  const k=$("kirim");
+  if(teks){k.href=`https://wa.me/${NOMOR}?text=${encodeURIComponent(teks)}`;k.removeAttribute("aria-disabled")}
+  else{k.removeAttribute("href");k.setAttribute("aria-disabled","true")}
+}
+$("nama").oninput=$("catatan").oninput=update;
+$("salin").onclick=()=>navigator.clipboard.writeText($("pesan").textContent).then(()=>$("salin").textContent="Tersalin").catch(()=>getSelection().selectAllChildren($("pesan")));
+// Kolom A = nama menu, kolom B = harga. Baris pertama = judul kolom.
+function bacaCSV(teks){
+  return teks.trim().split(/\r?\n/).slice(1).map(baris=>{
+    const m=baris.match(/^("(?:[^"]|"")*"|[^,]*),(.*)$/);
+    if(!m)return null;
+    const nama=m[1].replace(/^"|"$/g,"").replace(/""/g,'"').trim();
+    const harga=Number(m[2].replace(/\D/g,""));
+    return nama&&harga?[nama,harga]:null;
+  }).filter(Boolean);
+}
+function mulai(){tampilMenu();update()}
+if(LINK_CSV){
+  fetch(LINK_CSV).then(r=>{if(!r.ok)throw 0;return r.text()})
+    .then(t=>{const d=bacaCSV(t);if(d.length)MENU=d}).catch(()=>{}).finally(mulai);
+}else mulai();
+</script>
